@@ -269,6 +269,47 @@ fn burst() {
 }
 
 #[test]
+fn smaller_job_is_not_blocked_by_larger_job() {
+    let mut solution = Solution::default();
+
+    // Add the larger job first.
+    let larger_job = WaitingTask {
+        task: Task {
+            id: 1,
+            kind: TaskKind::Cpu,
+            duration_ms: 20,
+            cpu_cost: 35,
+        },
+        arrived_at: Duration::ZERO,
+    };
+
+    // Add the smaller job second.
+    let smaller_job = WaitingTask {
+        task: Task {
+            id: 2,
+            kind: TaskKind::Io,
+            duration_ms: 20,
+            cpu_cost: 10,
+        },
+        arrived_at: Duration::ZERO,
+    };
+
+    solution.push(larger_job);
+    solution.push(smaller_job);
+
+    // Only 10 CPU points and one worker slot are available.
+    let available = Capacity {
+        slots: 1,
+        budget: 10,
+    };
+
+    let selected = solution.pop(available, Duration::ZERO).unwrap();
+
+    assert_eq!(selected.task.id, 2);
+    assert_eq!(solution.len(), 1);
+}
+
+#[test]
 #[ignore = "runs the full client workload twice"]
 fn compare_solution_with_baseline() {
     let workload = workload::generate_workload();

@@ -20,13 +20,10 @@ impl Policy for Solution {
     }
 
     fn pop(&mut self, f: Capacity, _t: Duration) -> Option<WaitingTask> {
-        if self.q.is_empty() {
-            return None;
-        }
-        if f.fits(&self.q[0]) {
-            return self.q.pop_front();
-        }
-        None // front job doesnt fit so everybody waits. NO CUTTING
+        let index = self.q.iter().position(|job| f.fits(job))?;
+
+        self.q.remove(index)
+
     }
 
     fn len(&self) -> usize {
