@@ -309,6 +309,7 @@ fn smaller_job_is_not_blocked_by_larger_job() {
     assert_eq!(solution.len(), 1);
 }
 
+
 #[test]
 #[ignore = "runs the full client workload twice"]
 fn compare_solution_with_baseline() {

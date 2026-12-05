@@ -7,8 +7,8 @@ use crate::client::recording::{Counters, TaskRecord};
 use crate::client::workload::{CPU_BUDGET, NUM_WORKERS, Task};
 use crate::engine::Pool;
 
-// my job manager!! first come first served, like the line at the store.
-// whoever came first goes first and nobody cuts. thats the fairest so its the best
+// my job manager!! first come first served, like the line at the store. this isn't good lol... i'm kidding
+// so jobs are checked in order, but smaller jobs can move ahead if they fit the available resources.
 #[derive(Default)]
 pub(crate) struct Solution {
     q: VecDeque<WaitingTask>,
@@ -20,11 +20,11 @@ impl Policy for Solution {
     }
 
     fn pop(&mut self, f: Capacity, _t: Duration) -> Option<WaitingTask> {
+        // find the first job in the queue that fits the available resources.
         let index = self.q.iter().position(|job| f.fits(job))?;
 
         self.q.remove(index)
-
-    }
+}
 
     fn len(&self) -> usize {
         self.q.len()
@@ -33,8 +33,8 @@ impl Policy for Solution {
 
 // the engine was missing some stuff so i put it all here, way easier to find :)
 impl Solution {
-    // job got sent to a worker so it takes a worker. budget is now reserved as soon as a job is dispatched
-    // the job is just sitting in the channel so why would it use budget. see on_start
+    // A job has been dispatched to a worker.
+    // reserve its worker slot and CPU budget immediately.
     pub(crate) fn on_dispatch(c: &mut Counters, t: &Task) {
         c.workers_reserved += 1;
         c.cpu_reserved += t.cpu_cost;
@@ -48,29 +48,23 @@ impl Solution {
             c.peak_cpu = c.cpu_reserved;
         }
     }
-
-    // ok NOW the job is actually running so NOW it uses budget. zero wasted budget
+    // the worker has actually started executing the job.
+    // we only update the started counter here because resources were already reserved during dispatch.
     pub(crate) fn on_start(c: &mut Counters, _t: &Task) {
         c.started += 1;
     }
 
-    // how many workers and how much budget are free. it never goes over 100 anyway bc the manager checks first lol
     pub(crate) fn free_cap(c: &Counters) -> Capacity {
         Capacity {
             slots: NUM_WORKERS - c.workers_reserved,
-            budget: CPU_BUDGET - c.cpu_reserved.min(100),
+            budget: CPU_BUDGET - c.cpu_reserved,
         }
     }
 
-    // e = nothing waiting, z = producer is done.
-    // ALSO stop when every job that came in is finished. jobs come nonstop so that
-    // means we are done. this way it never gets stuck at the end!!
     pub(crate) fn should_stop(_c: &Counters, queue_empty: bool, arrivals_closed: bool) -> bool {
         queue_empty && arrivals_closed
     }
 
-    // every worker grabs the next job and runs it. while let is shorter than a loop
-    // and the lock is only held for like a nanosecond while it grabs the job
     pub(crate) fn run_worker(
         w: usize,
         rx: Arc<Mutex<mpsc::Receiver<WaitingTask>>>,
