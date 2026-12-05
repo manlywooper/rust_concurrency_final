@@ -1,6 +1,6 @@
 ## Step 0: Perplexity. 
 
-Step 0: Perplexity. I have no clue what I’m doing. Its going to take me a while before I understand this problem fully. I might have to read every single file. I’m not good with Rust, just to make that clear.
+Step 0: Perplexity. I have no clue what I’m doing. Its going to take me a while before I understand this problem fully. I might have to read every single file. I’m not good with Rust either, just to make that clear. I recognize some terms I'm familiar with from our previous classes like workers and threads, and I've seen Mutex and Arc though I'm not very confident with my understanding of them. Every thing else seems mostly unfamiliar, so we'll see how well I understand this problem.
 
 ## Step 1: Understanding the Problem
 
