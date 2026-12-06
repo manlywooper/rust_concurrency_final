@@ -68,6 +68,40 @@ Saved 1000 task records and 379 monitor samples to runs/1796457888658-11920
 
 It's good to see that the 1000 tasks were all completed, and that the completion time matched the 40 seconds of the baseline test. I ended up using the entire budget too which I'm pretty sure is normal or at least I hope it is.
 
+Just some additional things: I ran another test after reading one of my classmate's feedback, so the first command I did was:
+cargo test --release compare_solution_with_baseline -- --ignored --nocapture
+and I actually got a time that was better than the baseline, here are the results:
+Baseline records: runs/1796521207893-19732 | Solution records: runs/1796521246043-19732
+Same 1000 jobs | baseline 38.965 s | solution 38.147 s | time saved +2.10%
+test tests::compare_solution_with_baseline ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 77.12s
+
+I ran another cargo run --release and these were the results:
+Completed 1000 tasks in 40.19 s
+Average wait: 6123.68 ms; average turnaround: 6314.74 ms
+Peak reserved slots: 7/8; peak budget: 100/100
+Final reserved slots: 0; final budget: 0
+all 1000 jobs done, budget ok :)
+Saved 1000 task records and 368 monitor samples to runs/1796521406623-12552
+
+Looks like this time around one worker wasn't needed for this run which is cool to see, since it shows that the workloads really are randomly generated.
+
+Here are two more cargo run --release outputs:
+Completed 1000 tasks in 42.75 s
+Average wait: 5605.51 ms; average turnaround: 5807.50 ms
+Peak reserved slots: 7/8; peak budget: 100/100
+Final reserved slots: 0; final budget: 0
+all 1000 jobs done, budget ok :)
+Saved 1000 task records and 390 monitor samples to runs/1796521751508-16852
+
+Completed 1000 tasks in 38.67 s
+Average wait: 5251.17 ms; average turnaround: 5453.67 ms
+Peak reserved slots: 8/8; peak budget: 100/100
+Final reserved slots: 0; final budget: 0
+all 1000 jobs done, budget ok :)
+Saved 1000 task records and 354 monitor samples to runs/1796521845024-8968
+
 ## Step 3: Share thoughts with my friends
 
 
