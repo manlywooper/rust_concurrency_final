@@ -71,3 +71,42 @@ It's good to see that the 1000 tasks were all completed, and that the completion
 ## Step 3: Share thoughts with my friends
 
 
+Mario Torres Duran: Step 2) Engagement. I believe that to improve the time it takes to complete all the tasks, I first need to make sure that the eight worker threads can execute tasks concurrently. Since the workers share a receiver protected by a mutex, I think the problem may be related to how long the mutex remains locked. The workers should only need to lock the receiver when retrieving a task and should release it before executing the task so that other workers can retrieve their own tasks.
+As for the scheduling budget, I believe that the manager should reserve both the worker slot and the required budget when dispatching a task rather than waiting until the task starts executing. This would allow the manager to keep track of the resources that have already been assigned and prevent it from dispatching more tasks than the available capacity allows. To prevent premature termination, I think the manager should take into consideration whether the producer has finished submitting tasks instead of only checking whether all currently arrived tasks have been completed. There could be periods when there are no tasks waiting or executing, but more tasks are still scheduled to arrive.
+Once these problems are corrected, I want to investigate changing the FCFS scheduling policy. For example, if the available budget is 30 units and the first task in the queue requires 35 units, the current policy would prevent any other task from being dispatched. However, if there is another task in the queue that only requires 10 units, I believe allowing that task to execute instead of waiting could reduce the amount of time that workers remain idle. I am still unsure how much this approach will improve the overall completion time or how it will affect the waiting times of more expensive tasks.
+
+Isai Quirino: Step 1, Comprehension:
+This time around, I carefully looked into the CLIENT.md and I believe the objective is to provide the dispatch policy that decides which pending job should run next. Every job requires one worker and part of a shared budget. The task manager is in charge of sending the the job that fits decided by the policy to a worker. The manager also keeps the pending jobs in the dispatch policy.
+For every run, there are 1000 jobs of types: Io and Cpu. The first type make up about 70% and 10 units. The second make up 30% and cost 35 units. With 8 workers, the dispatch policy should be able to choose the right job for the next available worker on a budget of 100 units. It is important to note that here the budget units are a scheduling limit not a measurement of CPU usuage.
+It took me a while to understand the Baseline implementation but if I understood it correctly, that implementation waits until there is enough budget units to dispatch the oldest waiting job, the same that first arrived before others that have not been popped yet. For example, say I already have seven workers currently working on a task each of type 1. One worker is left to be able to receive a stored job in the dispatch policy. However, with this implementation, because the job costs 35 units for example and there is only 30 free budget units, the worker can not take this job until another worker has finished its job, returning the units it used to complete the job. One can see the limitations of doing it this way which leaves the problem of how it can be improved. This I believe, is the goal.
+The README also reports three complaints: it seems like only one worker is running, the budget goes over 100 when many jobs arrive, and jobs stop running after a quiet pause. These matter because CLIENT.md guarantees that workers run in parallel, reserved budget never exceeds 100, and the manager keeps running through quiet periods.
+Step 2, Engagement:
+
+The Problem:
+To recap, the problem is that the Baseline implementation does not always send a job that could use an available worker. It can get stuck when there are not enough budget units to give the front task to the next available worker, even though pending jobs behind it may fit within the available budget.
+
+The necessary change:
+Instead of pop returning None when this happens, it should return another job that fits in free. If this is done, however, a Cpu task may be continuously skipped over while Io tasks keep using the budget. An idea is that if, at the moment pop is called, there are enough units and an available worker to complete a Cpu task, then that task is sent to a worker by the manager. If not, the policy checks whether there is enough budget for an Io task.
+
+Bug fixes:
+There are also three bugs in solution.rs. First, run_worker holds the receiver lock while a job runs, so the other workers must wait. I would release the lock after receiving the job and before running it. Second, budget is not reserved until a job starts, so the manager can dispatch jobs against the same free units. I would reserve the budget in on_dispatch instead of on_start. Third, should_stop can end the run during a quiet pause. I would stop only when no job is waiting and the producer is done.
+
+Expectations:
+If the policy is changed as proposed and applied to the previous example, the one available worker could take an Io task, using 10 of the 30 available units. This gets another task running from the larger share of the workload instead of leaving the worker idle. Because each run has 1,000 jobs, the approximate total budget costs for Io and Cpu tasks are 7,000 and 10,500 units respectively. Even though Io tasks cost less overall, stalling them would hurt in the long run since they make up 70% of the workload.
+
+Downsides?
+If Cpu jobs keep arriving, an older Io job could be passed over repeatedly because Cpu jobs have priority. It may only run when there is leftover room that a Cpu job can't use. To limit this, if an Io job has been waiting more than 1 second, it is sent before any Cpu job. If it doesn't fit yet, nothing else is sent until it does. The tradeoff is that some budget or workers may briefly sit idle.
+
+Testing:
+Cpu priority: add an Io job followed by a Cpu job, with 100 units free and neither waiting more than 1 second. pop should return the Cpu job.
+Filling gaps: use the same jobs with only 30 units free. pop should return the Io job.
+Waiting limit: call pop after the Io job has waited more than 1 second, with 100 units free. It should return the Io job first.
+No free workers: with zero free worker slots, pop should return None.
+I would then run cargo test --all-targets and the comparison against Baseline several times, since each workload is random. I would compare total completion time, average wait, and the longest wait for each job type, while checking that the budget never exceeds 100 and all 1,000 jobs finish. To check the bug fixes, I would confirm that several jobs run at the same time, that many Cpu jobs arriving at once never push the budget over 100, and that a job arriving after a long pause still finishes.
+
+
+
+
+## Step 4: Reflection
+
+Step 4: Reflection. 
